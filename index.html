@@ -1,0 +1,600 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LR Data Dashboard — Raipur Division</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --navy:#16232E;
+    --navy-2:#1E3040;
+    --paper:#F3EFE4;
+    --paper-2:#EAE4D3;
+    --card:#FFFFFF;
+    --ink:#1B2A33;
+    --ink-soft:#5B6B72;
+    --line:#D8D0BC;
+    --amber:#D98E04;
+    --amber-dark:#8A5B02;
+    --amber-tint:#FCEFD4;
+    --green:#2F7A4F;
+    --green-tint:#E4F1E8;
+    --red:#B23A2E;
+    --red-tint:#FBE6E3;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* ===== Header / departure-board ===== */
+  .board{
+    background:var(--navy);
+    background-image:
+      linear-gradient(180deg, var(--navy) 0%, var(--navy-2) 100%);
+    border-radius:var(--radius);
+    padding:22px 26px;
+    position:relative;
+    overflow:hidden;
+    border:1px solid #0D161D;
+  }
+  .board::before{
+    content:"";
+    position:absolute; left:0; right:0; top:0; height:4px;
+    background:repeating-linear-gradient(90deg, var(--amber) 0 18px, transparent 18px 30px);
+    opacity:0.85;
+  }
+  .board-top{
+    display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;
+  }
+  .board-eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.18em;
+    color:#8FA6B5;
+    text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  .board-title{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:30px;
+    font-weight:700;
+    letter-spacing:.06em;
+    color:var(--amber);
+    margin:0;
+    text-shadow:0 0 14px rgba(217,142,4,0.35);
+  }
+  .board-sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:15px;
+    letter-spacing:.14em;
+    color:#EDE7D8;
+    margin:6px 0 0;
+    text-transform:uppercase;
+  }
+  .board-status{
+    text-align:right;
+    font-family:'IBM Plex Mono',monospace;
+    color:#9FB4C2;
+    font-size:12px;
+  }
+  .board-status .dot{
+    display:inline-block; width:7px; height:7px; border-radius:50%;
+    background:var(--green); margin-right:6px; box-shadow:0 0 6px var(--green);
+  }
+  .board-status.err .dot{ background:var(--red); box-shadow:0 0 6px var(--red);}
+  .board-status .val{ color:#EDE7D8; font-weight:600;}
+
+  /* ===== Layout ===== */
+  .wrap{ padding-top:18px; display:flex; flex-direction:column; gap:18px; }
+
+  /* ===== Filter card ===== */
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 20px;
+  }
+  .card-head{
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;
+  }
+  .card-head h2{
+    font-size:13px; margin:0; text-transform:uppercase; letter-spacing:.12em;
+    color:var(--ink-soft); font-weight:600;
+  }
+  .filter-grid{
+    display:grid;
+    grid-template-columns:repeat(6, minmax(140px,1fr));
+    gap:12px;
+  }
+  @media (max-width:900px){ .filter-grid{ grid-template-columns:repeat(2,1fr);} }
+  @media (min-width:901px) and (max-width:1200px){ .filter-grid{ grid-template-columns:repeat(3,1fr);} }
+
+  .field label{
+    display:block; font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--ink-soft); margin-bottom:5px; font-weight:600;
+  }
+  .field select, .field input{
+    width:100%; height:36px; border-radius:6px; border:1px solid var(--line);
+    background:#FBFAF6; color:var(--ink); font-family:'IBM Plex Sans',sans-serif;
+    font-size:13px; padding:0 10px;
+  }
+  .field select:focus, .field input:focus{
+    outline:none; border-color:var(--amber); box-shadow:0 0 0 3px var(--amber-tint);
+  }
+
+  .actions{
+    display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; align-items:center;
+  }
+  button{
+    font-family:'IBM Plex Sans',sans-serif; font-size:13px; font-weight:600;
+    border-radius:6px; padding:9px 18px; cursor:pointer; border:1px solid var(--line);
+    background:#FBFAF6; color:var(--ink); transition:transform .08s ease;
+  }
+  button:active{ transform:scale(0.98); }
+  button:hover{ background:var(--paper-2); }
+  .btn-primary{
+    background:var(--navy); color:var(--amber); border-color:var(--navy);
+  }
+  .btn-primary:hover{ background:var(--navy-2); }
+  .btn-pdf{
+    background:var(--amber); color:#3A2600; border-color:var(--amber-dark);
+  }
+  .btn-pdf:hover{ background:#C57F03; }
+  .btn-pdf:disabled, .btn-primary:disabled{ opacity:.5; cursor:not-allowed; }
+  .actions .spacer{ flex:1; }
+  .result-count{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);
+  }
+  .result-count b{ color:var(--ink); }
+
+  /* ===== Table card ===== */
+  .table-scroll{
+    overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--card);
+  }
+  table{ border-collapse:collapse; width:100%; min-width:0; table-layout:fixed; }
+  thead th{
+    position:sticky; top:0; background:var(--navy); color:#EDE7D8;
+    font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase;
+    letter-spacing:.03em; text-align:left; padding:8px 6px; white-space:normal;
+    overflow-wrap:break-word; border-right:1px solid rgba(255,255,255,0.08);
+  }
+  tbody td{
+    padding:6px 6px; font-size:11.5px; white-space:normal; overflow-wrap:break-word;
+    word-break:break-word; border-bottom:1px solid var(--line);
+    border-right:1px solid #EFEAD9; color:var(--ink);
+  }
+  tbody tr:nth-child(even){ background:#FAF8F1; }
+  tbody tr:hover{ background:var(--amber-tint); }
+  .line-tag{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:600;
+    padding:2px 8px; border-radius:4px; display:inline-block;
+  }
+  .line-up{ background:var(--green-tint); color:var(--green); }
+  .line-dn{ background:var(--red-tint); color:var(--red); }
+  .line-other{ background:var(--amber-tint); color:var(--amber-dark); }
+
+  .empty{
+    padding:40px 20px; text-align:center; color:var(--ink-soft); font-size:13px;
+  }
+  .empty i{ font-size:26px; display:block; margin-bottom:8px; color:var(--line); }
+
+  .foot-note{
+    font-size:11px; color:var(--ink-soft); text-align:center; padding:4px 0 2px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+</style>
+</head>
+<body>
+<h2 class="sr-only">LR Data Dashboard for Raipur Division: filter and export crew running-room data pulled live from Google Sheets, with PDF generation.</h2>
+
+<div class="board">
+  <div class="board-top">
+    <div>
+      <p class="board-eyebrow">Loco Running Room — Crew Log</p>
+      <h1 class="board-title">LR DATA DASHBOARD</h1>
+      <p class="board-sub">Raipur Division</p>
+    </div>
+    <div class="board-status" id="statusBox">
+      <span class="dot"></span><span id="statusText">Connecting to sheet…</span><br>
+      <span class="val" id="rowCountText">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Filters</h2>
+    </div>
+    <div class="filter-grid">
+      <div class="field">
+        <label for="fCrew">Crew name</label>
+        <select id="fCrew"><option value="">All crew</option></select>
+      </div>
+      <div class="field">
+        <label for="fFrom">From date</label>
+        <input type="date" id="fFrom">
+      </div>
+      <div class="field">
+        <label for="fTo">To date</label>
+        <input type="date" id="fTo">
+      </div>
+      <div class="field">
+        <label for="fLine">Line</label>
+        <select id="fLine"><option value="">All lines</option></select>
+      </div>
+      <div class="field">
+        <label for="fFromStn">From stn.</label>
+        <select id="fFromStn"><option value="">All stations</option></select>
+      </div>
+      <div class="field">
+        <label for="fToStn">To stn.</label>
+        <select id="fToStn"><option value="">All stations</option></select>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn-primary" id="applyBtn"><i class="ti"></i>Apply filter</button>
+      <button id="resetBtn">Reset filters</button>
+      <button id="refreshBtn">Refresh data</button>
+      <div class="spacer"></div>
+      <span class="result-count" id="resultCount"></span>
+      <button class="btn-pdf" id="pdfBtn" disabled>Generate PDF</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:0;">
+    <div class="table-scroll">
+      <table id="dataTable">
+        <thead><tr id="headRow"></tr></thead>
+        <tbody id="bodyRows">
+          <tr><td colspan="16"><div class="empty">Loading crew log from Google Sheets…</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="foot-note">Source: Google Sheets — LR DATA / Sheet1 · Data refreshes on load</p>
+</div>
+
+<script>
+const SHEET_ID = "1gm93E4KHjMHu6479owINbpBx0fHGXjxzAdNrXZuVJu4";
+const GID = "0";
+const CSV_URLS = [
+  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${GID}`,
+  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`
+];
+
+const COLUMNS = ["Timestamp","Crew Date","Crew Name","HQ","Designation","Group CLI","CMS ID","Entry No","Working LP Name & HQ","Train No","Loco No","From Stn.","Dep.","To Stn.","Arrival","Line"];
+
+// Relative width weights per column (used to build a <colgroup> so the whole
+// table can be squeezed to fit one screen). Entry No and Designation are
+// deliberately narrow per request.
+const COLUMN_WIDTHS = {
+  "Timestamp": "7%",
+  "Crew Date": "6.5%",
+  "Crew Name": "9%",
+  "HQ": "4%",
+  "Designation": "5.5%",
+  "Group CLI": "6%",
+  "CMS ID": "6%",
+  "Entry No": "4%",
+  "Working LP Name & HQ": "12%",
+  "Train No": "5.5%",
+  "Loco No": "5.5%",
+  "From Stn.": "6%",
+  "Dep.": "4.5%",
+  "To Stn.": "6%",
+  "Arrival": "4.5%",
+  "Line": "4%"
+};
+
+let RAW_ROWS = [];
+let FILTERED_ROWS = [];
+
+const statusBox = document.getElementById('statusBox');
+const statusText = document.getElementById('statusText');
+const rowCountText = document.getElementById('rowCountText');
+const headRow = document.getElementById('headRow');
+const bodyRows = document.getElementById('bodyRows');
+const resultCount = document.getElementById('resultCount');
+const pdfBtn = document.getElementById('pdfBtn');
+
+function buildHead(){
+  headRow.innerHTML = COLUMNS.map(c => `<th>${c}</th>`).join('');
+  const table = document.getElementById('dataTable');
+  let colgroup = table.querySelector('colgroup');
+  if(!colgroup){
+    colgroup = document.createElement('colgroup');
+    table.insertBefore(colgroup, table.firstChild);
+  }
+  colgroup.innerHTML = COLUMNS.map(c => `<col style="width:${COLUMN_WIDTHS[c] || 'auto'}">`).join('');
+}
+
+function parseDMY(str){
+  if(!str) return null;
+  const parts = str.trim().split(/[\/\-]/);
+  if(parts.length < 3) return null;
+  const d = parseInt(parts[0],10), m = parseInt(parts[1],10), y = parseInt(parts[2],10);
+  if(!d || !m || !y) return null;
+  return new Date(y, m-1, d);
+}
+
+function toISOFromDMY(str){
+  const dt = parseDMY(str);
+  if(!dt) return "";
+  const pad = n => String(n).padStart(2,'0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+}
+
+function populateSelect(id, values){
+  const sel = document.getElementById(id);
+  const current = sel.value;
+  const uniq = [...new Set(values.filter(v => v && v.trim() !== ""))].sort();
+  const placeholder = sel.options[0];
+  sel.innerHTML = '';
+  sel.appendChild(placeholder);
+  uniq.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v; opt.textContent = v;
+    sel.appendChild(opt);
+  });
+  if(uniq.includes(current)) sel.value = current;
+}
+
+function lineTagClass(line){
+  const l = (line||"").toUpperCase();
+  if(l.startsWith("UP")) return "line-up";
+  if(l.startsWith("DN") || l.startsWith("DOWN")) return "line-dn";
+  return "line-other";
+}
+
+function renderRows(rows){
+  if(!rows.length){
+    bodyRows.innerHTML = `<tr><td colspan="${COLUMNS.length}"><div class="empty"><i class="ti"></i>No records match the selected filters.</div></td></tr>`;
+    resultCount.innerHTML = `<b>0</b> of <b>${RAW_ROWS.length}</b> records shown`;
+    pdfBtn.disabled = true;
+    return;
+  }
+  bodyRows.innerHTML = rows.map(r => {
+    const cells = COLUMNS.map(c => {
+      if(c === "Line"){
+        return `<td><span class="line-tag ${lineTagClass(r[c])}">${r[c] || ""}</span></td>`;
+      }
+      return `<td>${(r[c] ?? "")}</td>`;
+    }).join('');
+    return `<tr>${cells}</tr>`;
+  }).join('');
+  resultCount.innerHTML = `<b>${rows.length}</b> of <b>${RAW_ROWS.length}</b> records shown`;
+  pdfBtn.disabled = false;
+}
+
+function applyFilters(){
+  const crew = document.getElementById('fCrew').value;
+  const line = document.getElementById('fLine').value;
+  const fromStn = document.getElementById('fFromStn').value;
+  const toStn = document.getElementById('fToStn').value;
+  const fromDateVal = document.getElementById('fFrom').value;
+  const toDateVal = document.getElementById('fTo').value;
+  const fromDate = fromDateVal ? new Date(fromDateVal) : null;
+  const toDate = toDateVal ? new Date(toDateVal) : null;
+
+  FILTERED_ROWS = RAW_ROWS.filter(r => {
+    if(crew && r["Crew Name"] !== crew) return false;
+    if(line && r["Line"] !== line) return false;
+    if(fromStn && r["From Stn."] !== fromStn) return false;
+    if(toStn && r["To Stn."] !== toStn) return false;
+    if(fromDate || toDate){
+      const rd = parseDMY(r["Crew Date"]);
+      if(!rd) return false;
+      if(fromDate && rd < fromDate) return false;
+      if(toDate && rd > toDate) return false;
+    }
+    return true;
+  });
+  renderRows(FILTERED_ROWS);
+}
+
+function resetFilters(){
+  document.getElementById('fCrew').value = "";
+  document.getElementById('fLine').value = "";
+  document.getElementById('fFromStn').value = "";
+  document.getElementById('fToStn').value = "";
+  document.getElementById('fFrom').value = "";
+  document.getElementById('fTo').value = "";
+  FILTERED_ROWS = RAW_ROWS.slice();
+  renderRows(FILTERED_ROWS);
+}
+
+function setStatus(ok, msg, count){
+  statusBox.classList.toggle('err', !ok);
+  statusText.textContent = msg;
+  rowCountText.textContent = count !== undefined ? `${count} records loaded` : "";
+}
+
+async function fetchCSV(){
+  let lastErr = null;
+  for(const url of CSV_URLS){
+    try{
+      const res = await fetch(url, { cache: "no-store" });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const text = await res.text();
+      if(text.trim().startsWith("<")) throw new Error("Non-CSV response");
+      return text;
+    } catch(e){
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("Unable to fetch sheet");
+}
+
+// Fallback loader: fetches the sheet via a <script> tag (JSONP-style) instead of
+// fetch(). This avoids CORS/file:// restrictions that can silently block fetch()
+// on some browsers or networks, matching the approach used in your other dashboards.
+function fetchSheetJSONP(){
+  return new Promise((resolve, reject) => {
+    const callbackName = "gvizCB_" + Date.now();
+    let settled = false;
+
+    const cleanup = () => {
+      delete window[callbackName];
+      if(script.parentNode) script.parentNode.removeChild(script);
+    };
+
+    window[callbackName] = function(json){
+      if(settled) return;
+      settled = true;
+      try{
+        const cols = json.table.cols.map(c => (c.label || c.id || "").trim());
+        const rows = json.table.rows.map(r => {
+          const obj = {};
+          cols.forEach((colName, i) => {
+            const cell = r.c && r.c[i];
+            if(!cell){ obj[colName] = ""; return; }
+            obj[colName] = (cell.f !== undefined && cell.f !== null) ? cell.f : (cell.v ?? "");
+          });
+          return obj;
+        });
+        cleanup();
+        resolve(rows);
+      } catch(e){
+        cleanup();
+        reject(e);
+      }
+    };
+
+    const script = document.createElement("script");
+    script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${GID}&headers=1&tqx=out:json;responseHandler:${callbackName}`;
+    script.onerror = () => {
+      if(settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("JSONP script failed to load"));
+    };
+    document.body.appendChild(script);
+
+    setTimeout(() => {
+      if(settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("Timed out loading sheet via JSONP"));
+    }, 12000);
+  });
+}
+
+function normaliseRows(recs){
+  const rows = [];
+  recs.forEach(rec => {
+    const crewName = (rec["Crew Name"] || "").trim();
+    if(!crewName) return;
+    const row = {};
+    COLUMNS.forEach(c => { row[c] = (rec[c] !== undefined ? String(rec[c]).trim() : ""); });
+    rows.push(row);
+  });
+  return rows;
+}
+
+async function loadData(){
+  setStatus(true, "Connecting to sheet…");
+  buildHead();
+  try{
+    let recs;
+    try{
+      const csvText = await fetchCSV();
+      const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+      recs = parsed.data;
+    } catch(csvErr){
+      console.warn("Direct CSV fetch failed, falling back to JSONP:", csvErr);
+      recs = await fetchSheetJSONP();
+    }
+    RAW_ROWS = normaliseRows(recs);
+    if(!RAW_ROWS.length) throw new Error("Sheet returned no data rows");
+
+    populateSelect('fCrew', RAW_ROWS.map(r => r["Crew Name"]));
+    populateSelect('fLine', RAW_ROWS.map(r => r["Line"]));
+    populateSelect('fFromStn', RAW_ROWS.map(r => r["From Stn."]));
+    populateSelect('fToStn', RAW_ROWS.map(r => r["To Stn."]));
+
+    FILTERED_ROWS = RAW_ROWS.slice();
+    renderRows(FILTERED_ROWS);
+    setStatus(true, "Live · connected", RAW_ROWS.length);
+  } catch(err){
+    setStatus(false, "Could not reach Google Sheet", 0);
+    bodyRows.innerHTML = `<tr><td colspan="${COLUMNS.length}"><div class="empty"><i class="ti"></i>
+      Could not load data from the Google Sheet automatically (this can happen if the sheet's sharing is not set to "Anyone with the link").<br><br>
+      Open the sheet, click <b>Share → General access → Anyone with the link (Viewer)</b>, then press "Refresh data" above.
+      </div></td></tr>`;
+    resultCount.textContent = "";
+    pdfBtn.disabled = true;
+    console.error(err);
+  }
+}
+
+function generatePDF(){
+  if(!FILTERED_ROWS.length) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a3" });
+
+  doc.setFont("courier", "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(22,35,46);
+  doc.text("LR DATA DASHBOARD", 40, 40);
+  doc.setFontSize(11);
+  doc.setFont("courier", "normal");
+  doc.text("RAIPUR DIVISION", 40, 58);
+
+  const crew = document.getElementById('fCrew').value || "All";
+  const line = document.getElementById('fLine').value || "All";
+  const fromStn = document.getElementById('fFromStn').value || "All";
+  const toStn = document.getElementById('fToStn').value || "All";
+  const fromDate = document.getElementById('fFrom').value || "—";
+  const toDate = document.getElementById('fTo').value || "—";
+  const generated = new Date().toLocaleString();
+
+  doc.setFontSize(9);
+  doc.setTextColor(90,100,110);
+  const filterLine = `Crew: ${crew}   |   From date: ${fromDate}   |   To date: ${toDate}   |   Line: ${line}   |   From stn.: ${fromStn}   |   To stn.: ${toStn}`;
+  doc.text(filterLine, 40, 74);
+  doc.text(`Generated: ${generated}    Records: ${FILTERED_ROWS.length}`, 40, 87);
+
+  const body = FILTERED_ROWS.map(r => COLUMNS.map(c => r[c] || ""));
+
+  doc.autoTable({
+    head: [COLUMNS],
+    body: body,
+    startY: 98,
+    styles: { font: "helvetica", fontSize: 7, cellPadding: 3, overflow: "linebreak" },
+    headStyles: { fillColor: [22,35,46], textColor: [237,231,216], fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [250,248,241] },
+    margin: { left: 40, right: 40 },
+  });
+
+  doc.save(`LR_Data_Dashboard_Raipur_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+document.getElementById('applyBtn').addEventListener('click', applyFilters);
+document.getElementById('resetBtn').addEventListener('click', resetFilters);
+document.getElementById('refreshBtn').addEventListener('click', loadData);
+document.getElementById('pdfBtn').addEventListener('click', generatePDF);
+
+loadData();
+</script>
+</body>
+</html>
