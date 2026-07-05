@@ -1,6 +1,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -119,11 +120,12 @@
   }
   .filter-grid{
     display:grid;
-    grid-template-columns:repeat(6, minmax(140px,1fr));
+    grid-template-columns:repeat(7, minmax(140px,1fr));
     gap:12px;
   }
   @media (max-width:900px){ .filter-grid{ grid-template-columns:repeat(2,1fr);} }
   @media (min-width:901px) and (max-width:1200px){ .filter-grid{ grid-template-columns:repeat(3,1fr);} }
+  @media (min-width:1201px) and (max-width:1400px){ .filter-grid{ grid-template-columns:repeat(4,1fr);} }
 
   .field label{
     display:block; font-size:11px; text-transform:uppercase; letter-spacing:.08em;
@@ -199,6 +201,39 @@
     font-family:'IBM Plex Mono',monospace;
   }
   .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+
+  /* ===== Stat cards ===== */
+  .stats-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:14px;
+  }
+  @media (max-width:700px){ .stats-grid{ grid-template-columns:1fr; } }
+  .stat-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px 18px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    position:relative;
+    overflow:hidden;
+  }
+  .stat-card::before{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0; width:4px;
+    background:var(--amber);
+  }
+  .stat-card.alp::before{ background:var(--green); }
+  .stat-card.cli::before{ background:var(--red); }
+  .stat-label{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase;
+    letter-spacing:.1em; color:var(--ink-soft); font-weight:600; margin:0 0 6px;
+  }
+  .stat-value{
+    font-family:'IBM Plex Mono',monospace; font-size:28px; font-weight:700; color:var(--ink); margin:0;
+  }
 </style>
 </head>
 <body>
@@ -219,6 +254,27 @@
 </div>
 
 <div class="wrap">
+
+  <div class="stats-grid">
+    <div class="stat-card records">
+      <div>
+        <p class="stat-label">Total Records</p>
+        <p class="stat-value" id="statTotalRecords">0</p>
+      </div>
+    </div>
+    <div class="stat-card alp">
+      <div>
+        <p class="stat-label">Total Unique ALP</p>
+        <p class="stat-value" id="statUniqueALP">0</p>
+      </div>
+    </div>
+    <div class="stat-card cli">
+      <div>
+        <p class="stat-label">Total Unique CLI</p>
+        <p class="stat-value" id="statUniqueCLI">0</p>
+      </div>
+    </div>
+  </div>
 
   <div class="card">
     <div class="card-head">
@@ -248,6 +304,10 @@
       <div class="field">
         <label for="fToStn">To stn.</label>
         <select id="fToStn"><option value="">All stations</option></select>
+      </div>
+      <div class="field">
+        <label for="fCLI">CLI name</label>
+        <select id="fCLI"><option value="">All CLI</option></select>
       </div>
     </div>
     <div class="actions">
@@ -316,6 +376,22 @@ const headRow = document.getElementById('headRow');
 const bodyRows = document.getElementById('bodyRows');
 const resultCount = document.getElementById('resultCount');
 const pdfBtn = document.getElementById('pdfBtn');
+const statTotalRecords = document.getElementById('statTotalRecords');
+const statUniqueALP = document.getElementById('statUniqueALP');
+const statUniqueCLI = document.getElementById('statUniqueCLI');
+
+function updateStats(rows){
+  const totalRecords = rows.length;
+  const uniqueALP = new Set(
+    rows.map(r => (r["Crew Name"] || "").trim().toUpperCase()).filter(v => v !== "")
+  ).size;
+  const uniqueCLI = new Set(
+    rows.map(r => (r["Group CLI"] || "").trim().toUpperCase()).filter(v => v !== "")
+  ).size;
+  statTotalRecords.textContent = totalRecords;
+  statUniqueALP.textContent = uniqueALP;
+  statUniqueCLI.textContent = uniqueCLI;
+}
 
 function buildHead(){
   headRow.innerHTML = COLUMNS.map(c => `<th>${c}</th>`).join('');
@@ -367,6 +443,7 @@ function lineTagClass(line){
 }
 
 function renderRows(rows){
+  updateStats(rows);
   if(!rows.length){
     bodyRows.innerHTML = `<tr><td colspan="${COLUMNS.length}"><div class="empty"><i class="ti"></i>No records match the selected filters.</div></td></tr>`;
     resultCount.innerHTML = `<b>0</b> of <b>${RAW_ROWS.length}</b> records shown`;
@@ -391,6 +468,7 @@ function applyFilters(){
   const line = document.getElementById('fLine').value;
   const fromStn = document.getElementById('fFromStn').value;
   const toStn = document.getElementById('fToStn').value;
+  const cli = document.getElementById('fCLI').value;
   const fromDateVal = document.getElementById('fFrom').value;
   const toDateVal = document.getElementById('fTo').value;
   const fromDate = fromDateVal ? new Date(fromDateVal) : null;
@@ -401,6 +479,7 @@ function applyFilters(){
     if(line && r["Line"] !== line) return false;
     if(fromStn && r["From Stn."] !== fromStn) return false;
     if(toStn && r["To Stn."] !== toStn) return false;
+    if(cli && r["Group CLI"] !== cli) return false;
     if(fromDate || toDate){
       const rd = parseDMY(r["Crew Date"]);
       if(!rd) return false;
@@ -417,6 +496,7 @@ function resetFilters(){
   document.getElementById('fLine').value = "";
   document.getElementById('fFromStn').value = "";
   document.getElementById('fToStn').value = "";
+  document.getElementById('fCLI').value = "";
   document.getElementById('fFrom').value = "";
   document.getElementById('fTo').value = "";
   FILTERED_ROWS = RAW_ROWS.slice();
@@ -531,6 +611,7 @@ async function loadData(){
     populateSelect('fLine', RAW_ROWS.map(r => r["Line"]));
     populateSelect('fFromStn', RAW_ROWS.map(r => r["From Stn."]));
     populateSelect('fToStn', RAW_ROWS.map(r => r["To Stn."]));
+    populateSelect('fCLI', RAW_ROWS.map(r => r["Group CLI"]));
 
     FILTERED_ROWS = RAW_ROWS.slice();
     renderRows(FILTERED_ROWS);
@@ -543,6 +624,7 @@ async function loadData(){
       </div></td></tr>`;
     resultCount.textContent = "";
     pdfBtn.disabled = true;
+    updateStats([]);
     console.error(err);
   }
 }
@@ -564,13 +646,14 @@ function generatePDF(){
   const line = document.getElementById('fLine').value || "All";
   const fromStn = document.getElementById('fFromStn').value || "All";
   const toStn = document.getElementById('fToStn').value || "All";
+  const cli = document.getElementById('fCLI').value || "All";
   const fromDate = document.getElementById('fFrom').value || "—";
   const toDate = document.getElementById('fTo').value || "—";
   const generated = new Date().toLocaleString();
 
   doc.setFontSize(9);
   doc.setTextColor(90,100,110);
-  const filterLine = `Crew: ${crew}   |   From date: ${fromDate}   |   To date: ${toDate}   |   Line: ${line}   |   From stn.: ${fromStn}   |   To stn.: ${toStn}`;
+  const filterLine = `Crew: ${crew}   |   From date: ${fromDate}   |   To date: ${toDate}   |   Line: ${line}   |   From stn.: ${fromStn}   |   To stn.: ${toStn}   |   CLI: ${cli}`;
   doc.text(filterLine, 40, 74);
   doc.text(`Generated: ${generated}    Records: ${FILTERED_ROWS.length}`, 40, 87);
 
