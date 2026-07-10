@@ -4,6 +4,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -103,6 +104,42 @@
   .board-status.err .dot{ background:var(--red); box-shadow:0 0 6px var(--red);}
   .board-status .val{ color:#EDE7D8; font-weight:600;}
 
+  /* ===== Top 5 CLI ticker ===== */
+  .top-cli-ticker{
+    margin-top:14px; display:flex; align-items:center; gap:12px;
+    background:rgba(0,0,0,0.28); border-radius:6px; padding:7px 12px;
+    overflow:hidden; border:1px solid rgba(255,255,255,0.08);
+  }
+  .top-cli-ticker + .top-cli-ticker{ margin-top:8px; }
+  .ticker-label{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.14em;
+    color:var(--amber); text-transform:uppercase; font-weight:700; flex-shrink:0;
+    padding-right:12px; border-right:1px solid rgba(255,255,255,0.15); white-space:nowrap;
+  }
+  .ticker-viewport{ overflow:hidden; flex:1; min-width:0; }
+  .ticker-track{
+    display:flex; gap:40px; white-space:nowrap; width:max-content;
+    animation: tickerScroll 16s linear infinite;
+  }
+  .ticker-item{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; color:#EDE7D8;
+    display:inline-flex; align-items:center; gap:7px;
+  }
+  .ticker-rank{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:18px; height:18px; border-radius:50%; background:var(--amber);
+    color:#3A2600; font-size:10px; font-weight:700; flex-shrink:0;
+  }
+  @keyframes tickerScroll{
+    0%{ transform:translateX(0); }
+    100%{ transform:translateX(-50%); }
+  }
+  @keyframes tickerAppear{
+    0%{ opacity:0; transform:translateY(-10px); }
+    100%{ opacity:1; transform:translateY(0); }
+  }
+  .ticker-appear{ animation: tickerAppear .6s ease; }
+
   /* ===== Layout ===== */
   .wrap{ padding-top:18px; display:flex; flex-direction:column; gap:18px; }
 
@@ -135,7 +172,7 @@
   }
   .field select, .field input{
     width:100%; height:36px; border-radius:6px; border:1px solid var(--line);
-    background:#FBFAF6; color:var(--ink); font-family:'IBM Plex Sans',sans-serif;
+    background:var(--amber-tint); color:var(--ink); font-family:'IBM Plex Sans',sans-serif;
     font-size:13px; padding:0 10px;
   }
   .field select:focus, .field input:focus{
@@ -161,13 +198,13 @@
   }
   .btn-pdf:hover{ background:#C57F03; }
   .btn-pdf:disabled, .btn-primary:disabled{ opacity:.5; cursor:not-allowed; }
-  #summaryBtn{
+  #summaryBtn, #dayWiseBtn{
     background:linear-gradient(180deg, #B8860B 0%, #6B4E02 100%);
     color:#FFF44F; border-color:#5A3F01;
     font-weight:700;
     box-shadow:0 0 8px rgba(184,134,11,0.35);
   }
-  #summaryBtn:hover{ background:linear-gradient(180deg, #C6910D 0%, #7A5602 100%); }
+  #summaryBtn:hover, #dayWiseBtn:hover{ background:linear-gradient(180deg, #C6910D 0%, #7A5602 100%); }
   .actions .spacer{ flex:1; }
   .result-count{
     font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);
@@ -262,12 +299,12 @@
   .summary-bar .count{
     color:var(--amber); font-size:12px; letter-spacing:.1em; font-weight:600;
   }
-  #summaryView .card{ padding:0; overflow:hidden; }
-  #summaryView table{ table-layout:auto; }
-  #summaryView thead th{
+  #summaryView .card, #dayView .card{ padding:0; overflow:hidden; }
+  #summaryView table, #dayView table{ table-layout:auto; }
+  #summaryView thead th, #dayView thead th{
     color:var(--amber); font-size:11px;
   }
-  #summaryView tbody td{ font-size:12.5px; padding:9px 10px; }
+  #summaryView tbody td, #dayView tbody td{ font-size:12.5px; padding:9px 10px; }
   .trainee-link{
     color:var(--navy); font-weight:700; cursor:pointer; text-decoration:none;
   }
@@ -295,13 +332,24 @@
 <div class="board">
   <div class="board-top">
     <div>
-      <p class="board-eyebrow">Loco Running Room — Crew Log</p>
       <h1 class="board-title">LR DATA DASHBOARD</h1>
       <p class="board-sub">Raipur Division</p>
     </div>
     <div class="board-status" id="statusBox">
       <span class="dot"></span><span id="statusText">Connecting to sheet…</span><br>
       <span class="val" id="rowCountText">—</span>
+    </div>
+  </div>
+  <div class="top-cli-ticker" id="topCliTicker" style="display:none;">
+    <span class="ticker-label">Top 5 CLI</span>
+    <div class="ticker-viewport">
+      <div class="ticker-track" id="tickerTrack"></div>
+    </div>
+  </div>
+  <div class="top-cli-ticker" id="topTraineeTicker" style="display:none;">
+    <span class="ticker-label">Top 5 Trainee</span>
+    <div class="ticker-viewport">
+      <div class="ticker-track" id="traineeTickerTrack"></div>
     </div>
   </div>
 </div>
@@ -369,6 +417,7 @@
       <button id="resetBtn">Reset filters</button>
       <button id="refreshBtn">Refresh data</button>
       <button id="summaryBtn">Trainee wise trip record</button>
+      <button id="dayWiseBtn">Day wise entries</button>
       <div class="spacer"></div>
       <span class="result-count" id="resultCount"></span>
       <button class="btn-pdf" id="pdfBtn" disabled>Generate PDF</button>
@@ -419,6 +468,37 @@
           </tr>
         </thead>
         <tbody id="summaryBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="dayView" style="display:none;">
+  <div class="card" style="padding:0;">
+    <div class="summary-bar">
+      <span class="title">Day Wise Entries</span>
+      <span class="count" id="dayEntriesCount">0 DATES</span>
+    </div>
+    <div style="padding:14px 18px 0;">
+      <div class="summary-top-actions">
+        <input type="text" id="daySearch" class="summary-search" placeholder="Search date (DD/MM/YYYY)…">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-pdf" id="dayPdfBtn">Generate PDF</button>
+          <button id="backToLogBtn2">← Back to full log</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-scroll" style="border:none; border-radius:0;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:44px;">#</th>
+            <th>Date</th>
+            <th id="thDayEntries" style="cursor:pointer; user-select:none;">Total Entries <span id="dayEntriesSortIcon" style="opacity:.6;">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody id="dayBody">
         </tbody>
       </table>
     </div>
@@ -479,6 +559,36 @@ const summaryEntriesCount = document.getElementById('summaryEntriesCount');
 const summarySearch = document.getElementById('summarySearch');
 let SUMMARY_ROWS = [];
 let entriesSortDir = 0; // 0 = unsorted, 1 = ascending, -1 = descending
+
+function renderRankTicker(elId, trackId, rows, fieldName){
+  const ticker = document.getElementById(elId);
+  const track = document.getElementById(trackId);
+  const counts = new Map();
+  rows.forEach(r => {
+    const val = (r[fieldName] || "").trim();
+    if(!val) return;
+    counts.set(val, (counts.get(val) || 0) + 1);
+  });
+  const top5 = [...counts.entries()].sort((a,b) => b[1] - a[1]).slice(0,5);
+  if(!top5.length){ ticker.style.display = "none"; return; }
+  const itemsHTML = top5.map((c,i) =>
+    `<span class="ticker-item"><span class="ticker-rank">${i+1}</span>${c[0]} — ${c[1]} entries</span>`
+  ).join('');
+  // duplicated once for a seamless continuous scroll loop
+  track.innerHTML = itemsHTML + itemsHTML;
+  ticker.style.display = "flex";
+  ticker.classList.remove('ticker-appear');
+  void ticker.offsetWidth;
+  ticker.classList.add('ticker-appear');
+}
+
+function renderTopCliTicker(rows){
+  renderRankTicker('topCliTicker', 'tickerTrack', rows, 'Group CLI');
+}
+
+function renderTopTraineeTicker(rows){
+  renderRankTicker('topTraineeTicker', 'traineeTickerTrack', rows, 'Crew Name');
+}
 
 function updateStats(rows){
   const totalRecords = rows.length;
@@ -610,6 +720,7 @@ function showSummaryView(){
   renderSummary(SUMMARY_ROWS);
   summarySearch.value = "";
   mainView.style.display = "none";
+  dayView.style.display = "none";
   summaryView.style.display = "block";
 }
 
@@ -625,6 +736,7 @@ function sortByEntries(list){
 
 function showMainView(){
   summaryView.style.display = "none";
+  dayView.style.display = "none";
   mainView.style.display = "block";
 }
 
@@ -698,6 +810,138 @@ document.getElementById('summaryPdfBtn').addEventListener('click', generateSumma
 
 document.getElementById('summaryBtn').addEventListener('click', showSummaryView);
 document.getElementById('backToLogBtn').addEventListener('click', showMainView);
+
+/* ===== Day wise entries ===== */
+const dayView = document.getElementById('dayView');
+const dayBody = document.getElementById('dayBody');
+const dayEntriesCount = document.getElementById('dayEntriesCount');
+const daySearch = document.getElementById('daySearch');
+let DAY_ROWS = [];
+let daySortDir = 0; // 0 = unsorted, 1 = ascending, -1 = descending
+
+function buildDaySummary(){
+  const map = new Map();
+  RAW_ROWS.forEach(r => {
+    const dateStr = (r["Crew Date"] || "").trim();
+    if(!dateStr) return;
+    if(!map.has(dateStr)){
+      map.set(dateStr, { date: dateStr, count: 0 });
+    }
+    map.get(dateStr).count += 1;
+  });
+  DAY_ROWS = [...map.values()].sort((a,b) => {
+    const da = parseDMY(a.date), db = parseDMY(b.date);
+    if(da && db) return da - db;
+    return a.date.localeCompare(b.date);
+  });
+  return DAY_ROWS;
+}
+
+function renderDaySummary(list){
+  dayEntriesCount.textContent = `${list.length} DATE${list.length === 1 ? '' : 'S'}`;
+  if(!list.length){
+    dayBody.innerHTML = `<tr><td colspan="3"><div class="empty">No dates found.</div></td></tr>`;
+    return;
+  }
+  dayBody.innerHTML = list.map((d, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><a class="trainee-link" data-date="${d.date.replace(/"/g,'&quot;')}">${d.date}</a></td>
+      <td><span class="entry-badge">${d.count}</span></td>
+    </tr>
+  `).join('');
+}
+
+function showDayView(){
+  buildDaySummary();
+  daySortDir = 0;
+  document.getElementById('dayEntriesSortIcon').textContent = '⇅';
+  renderDaySummary(DAY_ROWS);
+  daySearch.value = "";
+  mainView.style.display = "none";
+  summaryView.style.display = "none";
+  dayView.style.display = "block";
+}
+
+function getSearchFilteredDays(){
+  const q = daySearch.value.trim().toUpperCase();
+  return !q ? DAY_ROWS.slice() : DAY_ROWS.filter(d => d.date.toUpperCase().includes(q));
+}
+
+function sortByDayEntries(list){
+  if(daySortDir === 0) return list;
+  return list.slice().sort((a,b) => daySortDir * (a.count - b.count));
+}
+
+function showDayDetail(dateStr){
+  showMainView();
+  const iso = toISOFromDMY(dateStr);
+  document.getElementById('fFrom').value = iso;
+  document.getElementById('fTo').value = iso;
+  applyFilters();
+  const tableCard = document.getElementById('dataTable');
+  if(tableCard) tableCard.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+dayBody.addEventListener('click', (e) => {
+  const link = e.target.closest('.trainee-link');
+  if(!link) return;
+  showDayDetail(link.getAttribute('data-date'));
+});
+
+daySearch.addEventListener('input', () => {
+  renderDaySummary(sortByDayEntries(getSearchFilteredDays()));
+});
+
+document.getElementById('thDayEntries').addEventListener('click', () => {
+  daySortDir = daySortDir === 1 ? -1 : 1; // toggle asc <-> desc
+  document.getElementById('dayEntriesSortIcon').textContent = daySortDir === 1 ? '▲' : '▼';
+  renderDaySummary(sortByDayEntries(getSearchFilteredDays()));
+});
+
+function generateDayPDF(){
+  const list = sortByDayEntries(getSearchFilteredDays());
+  if(!list.length) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+
+  doc.setFont("courier", "bold");
+  doc.setFontSize(14);
+  doc.setTextColor(22,35,46);
+  doc.text("DAY WISE ENTRIES", 30, 32);
+  doc.setFontSize(9);
+  doc.setFont("courier", "normal");
+  doc.setTextColor(90,100,110);
+  doc.text("Raipur Division — LR Data Dashboard", 30, 46);
+
+  const q = daySearch.value.trim();
+  const sortLabel = daySortDir === 1 ? "Ascending" : daySortDir === -1 ? "Descending" : "Unsorted";
+  const generated = new Date().toLocaleString();
+  doc.text(`Search: ${q || "—"}   |   Sort (Total Entries): ${sortLabel}   |   Generated: ${generated}`, 30, 58);
+  doc.text(`Dates: ${list.length}`, 30, 70);
+
+  const body = list.map((d, i) => [String(i+1), d.date, String(d.count)]);
+
+  doc.autoTable({
+    head: [["#","Date","Total Entries"]],
+    body: body,
+    startY: 82,
+    styles: { font: "helvetica", fontSize: 9, cellPadding: 4, overflow: "linebreak" },
+    headStyles: { fillColor: [22,35,46], textColor: [237,231,216], fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [250,248,241] },
+    columnStyles: {
+      0: { cellWidth: 30, halign: "center" },
+      2: { cellWidth: 90, halign: "center" }
+    },
+    margin: { left: 30, right: 30 },
+  });
+
+  doc.save(`Day_Wise_Entries_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+document.getElementById('dayPdfBtn').addEventListener('click', generateDayPDF);
+document.getElementById('dayWiseBtn').addEventListener('click', showDayView);
+document.getElementById('backToLogBtn2').addEventListener('click', showMainView);
 
 function applyFilters(){
   const crew = document.getElementById('fCrew').value;
@@ -851,6 +1095,8 @@ async function loadData(){
 
     FILTERED_ROWS = RAW_ROWS.slice();
     renderRows(FILTERED_ROWS);
+    renderTopCliTicker(RAW_ROWS);
+    renderTopTraineeTicker(RAW_ROWS);
     setStatus(true, "Live · connected", RAW_ROWS.length);
   } catch(err){
     setStatus(false, "Could not reach Google Sheet", 0);
