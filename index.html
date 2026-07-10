@@ -2,6 +2,8 @@
 
 
 
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -159,6 +161,13 @@
   }
   .btn-pdf:hover{ background:#C57F03; }
   .btn-pdf:disabled, .btn-primary:disabled{ opacity:.5; cursor:not-allowed; }
+  #summaryBtn{
+    background:linear-gradient(180deg, #B8860B 0%, #6B4E02 100%);
+    color:#FFF44F; border-color:#5A3F01;
+    font-weight:700;
+    box-shadow:0 0 8px rgba(184,134,11,0.35);
+  }
+  #summaryBtn:hover{ background:linear-gradient(180deg, #C6910D 0%, #7A5602 100%); }
   .actions .spacer{ flex:1; }
   .result-count{
     font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);
@@ -227,6 +236,9 @@
   }
   .stat-card.alp::before{ background:var(--green); }
   .stat-card.cli::before{ background:var(--red); }
+  .stat-card.records{ background:var(--amber-tint); }
+  .stat-card.alp{ background:var(--green-tint); }
+  .stat-card.cli{ background:var(--red-tint); }
   .stat-label{
     font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase;
     letter-spacing:.1em; color:var(--ink-soft); font-weight:600; margin:0 0 6px;
@@ -234,6 +246,47 @@
   .stat-value{
     font-family:'IBM Plex Mono',monospace; font-size:28px; font-weight:700; color:var(--ink); margin:0;
   }
+
+  /* ===== Trainee summary view ===== */
+  .summary-bar{
+    background:var(--navy);
+    background-image:linear-gradient(180deg, var(--navy) 0%, var(--navy-2) 100%);
+    border-radius:var(--radius) var(--radius) 0 0;
+    padding:14px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .summary-bar .title{
+    color:#EDE7D8; font-size:12px; letter-spacing:.12em; text-transform:uppercase; font-weight:600;
+  }
+  .summary-bar .count{
+    color:var(--amber); font-size:12px; letter-spacing:.1em; font-weight:600;
+  }
+  #summaryView .card{ padding:0; overflow:hidden; }
+  #summaryView table{ table-layout:auto; }
+  #summaryView thead th{
+    color:var(--amber); font-size:11px;
+  }
+  #summaryView tbody td{ font-size:12.5px; padding:9px 10px; }
+  .trainee-link{
+    color:var(--navy); font-weight:700; cursor:pointer; text-decoration:none;
+  }
+  .trainee-link:hover{ color:var(--amber-dark); text-decoration:underline; }
+  .entry-badge{
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:26px; height:22px; padding:0 6px; border-radius:11px;
+    background:#DCEBF7; color:#1D5F8A; font-family:'IBM Plex Mono',monospace;
+    font-size:12px; font-weight:700;
+  }
+  .summary-top-actions{
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px;
+  }
+  .summary-search{
+    height:36px; border-radius:6px; border:1px solid var(--line);
+    background:#FBFAF6; color:var(--ink); font-family:'IBM Plex Sans',sans-serif;
+    font-size:13px; padding:0 10px; min-width:220px;
+  }
+  .summary-search:focus{ outline:none; border-color:var(--amber); box-shadow:0 0 0 3px var(--amber-tint); }
 </style>
 </head>
 <body>
@@ -255,6 +308,7 @@
 
 <div class="wrap">
 
+<div id="mainView">
   <div class="stats-grid">
     <div class="stat-card records">
       <div>
@@ -314,6 +368,7 @@
       <button class="btn-primary" id="applyBtn"><i class="ti"></i>Apply filter</button>
       <button id="resetBtn">Reset filters</button>
       <button id="refreshBtn">Refresh data</button>
+      <button id="summaryBtn">Trainee wise trip record</button>
       <div class="spacer"></div>
       <span class="result-count" id="resultCount"></span>
       <button class="btn-pdf" id="pdfBtn" disabled>Generate PDF</button>
@@ -333,6 +388,44 @@
 
   <p class="foot-note">Source: Google Sheets — LR DATA / Sheet1 · Data refreshes on load</p>
 </div>
+<!-- /mainView -->
+
+<div id="summaryView" style="display:none;">
+  <div class="card" style="padding:0;">
+    <div class="summary-bar">
+      <span class="title">Trainee Wise Trip Record</span>
+      <span class="count" id="summaryEntriesCount">0 TRAINEES</span>
+    </div>
+    <div style="padding:14px 18px 0;">
+      <div class="summary-top-actions">
+        <input type="text" id="summarySearch" class="summary-search" placeholder="Search trainee name…">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-pdf" id="summaryPdfBtn">Generate PDF</button>
+          <button id="backToLogBtn">← Back to full log</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-scroll" style="border:none; border-radius:0;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:44px;">#</th>
+            <th>Trainee Name</th>
+            <th>Designation</th>
+            <th>HQ</th>
+            <th>HRMS / CMS ID</th>
+            <th>Nominated CLI</th>
+            <th id="thEntries" style="cursor:pointer; user-select:none;">Total Entries <span id="entriesSortIcon" style="opacity:.6;">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+<!-- /wrap -->
 
 <script>
 const SHEET_ID = "1gm93E4KHjMHu6479owINbpBx0fHGXjxzAdNrXZuVJu4";
@@ -379,6 +472,13 @@ const pdfBtn = document.getElementById('pdfBtn');
 const statTotalRecords = document.getElementById('statTotalRecords');
 const statUniqueALP = document.getElementById('statUniqueALP');
 const statUniqueCLI = document.getElementById('statUniqueCLI');
+const mainView = document.getElementById('mainView');
+const summaryView = document.getElementById('summaryView');
+const summaryBody = document.getElementById('summaryBody');
+const summaryEntriesCount = document.getElementById('summaryEntriesCount');
+const summarySearch = document.getElementById('summarySearch');
+let SUMMARY_ROWS = [];
+let entriesSortDir = 0; // 0 = unsorted, 1 = ascending, -1 = descending
 
 function updateStats(rows){
   const totalRecords = rows.length;
@@ -462,6 +562,142 @@ function renderRows(rows){
   resultCount.innerHTML = `<b>${rows.length}</b> of <b>${RAW_ROWS.length}</b> records shown`;
   pdfBtn.disabled = false;
 }
+
+function buildTraineeSummary(){
+  const map = new Map();
+  RAW_ROWS.forEach(r => {
+    const name = (r["Crew Name"] || "").trim();
+    if(!name) return;
+    if(!map.has(name)){
+      map.set(name, {
+        name: name,
+        designation: r["Designation"] || "",
+        hq: r["HQ"] || "",
+        cmsId: r["CMS ID"] || "",
+        cli: r["Group CLI"] || "",
+        count: 0
+      });
+    }
+    map.get(name).count += 1;
+  });
+  SUMMARY_ROWS = [...map.values()].sort((a,b) => a.name.localeCompare(b.name));
+  return SUMMARY_ROWS;
+}
+
+function renderSummary(list){
+  summaryEntriesCount.textContent = `${list.length} TRAINEE${list.length === 1 ? '' : 'S'}`;
+  if(!list.length){
+    summaryBody.innerHTML = `<tr><td colspan="7"><div class="empty">No trainees found.</div></td></tr>`;
+    return;
+  }
+  summaryBody.innerHTML = list.map((t, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><a class="trainee-link" data-name="${t.name.replace(/"/g,'&quot;')}">${t.name}</a></td>
+      <td>${t.designation}</td>
+      <td>${t.hq}</td>
+      <td>${t.cmsId}</td>
+      <td>${t.cli}</td>
+      <td><span class="entry-badge">${t.count}</span></td>
+    </tr>
+  `).join('');
+}
+
+function showSummaryView(){
+  buildTraineeSummary();
+  entriesSortDir = 0;
+  document.getElementById('entriesSortIcon').textContent = '⇅';
+  renderSummary(SUMMARY_ROWS);
+  summarySearch.value = "";
+  mainView.style.display = "none";
+  summaryView.style.display = "block";
+}
+
+function getSearchFilteredSummary(){
+  const q = summarySearch.value.trim().toUpperCase();
+  return !q ? SUMMARY_ROWS.slice() : SUMMARY_ROWS.filter(t => t.name.toUpperCase().includes(q));
+}
+
+function sortByEntries(list){
+  if(entriesSortDir === 0) return list;
+  return list.slice().sort((a,b) => entriesSortDir * (a.count - b.count));
+}
+
+function showMainView(){
+  summaryView.style.display = "none";
+  mainView.style.display = "block";
+}
+
+function showTraineeDetail(name){
+  showMainView();
+  document.getElementById('fCrew').value = name;
+  applyFilters();
+  const tableCard = document.getElementById('dataTable');
+  if(tableCard) tableCard.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+summaryBody.addEventListener('click', (e) => {
+  const link = e.target.closest('.trainee-link');
+  if(!link) return;
+  showTraineeDetail(link.getAttribute('data-name'));
+});
+
+summarySearch.addEventListener('input', () => {
+  renderSummary(sortByEntries(getSearchFilteredSummary()));
+});
+
+document.getElementById('thEntries').addEventListener('click', () => {
+  entriesSortDir = entriesSortDir === 1 ? -1 : 1; // toggle asc <-> desc
+  document.getElementById('entriesSortIcon').textContent = entriesSortDir === 1 ? '▲' : '▼';
+  renderSummary(sortByEntries(getSearchFilteredSummary()));
+});
+
+function generateSummaryPDF(){
+  const list = sortByEntries(getSearchFilteredSummary());
+  if(!list.length) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+
+  doc.setFont("courier", "bold");
+  doc.setFontSize(14);
+  doc.setTextColor(22,35,46);
+  doc.text("TRAINEE WISE TRIP RECORD", 30, 32);
+  doc.setFontSize(9);
+  doc.setFont("courier", "normal");
+  doc.setTextColor(90,100,110);
+  doc.text("Raipur Division — LR Data Dashboard", 30, 46);
+
+  const q = summarySearch.value.trim();
+  const sortLabel = entriesSortDir === 1 ? "Ascending" : entriesSortDir === -1 ? "Descending" : "Unsorted";
+  const generated = new Date().toLocaleString();
+  doc.text(`Search: ${q || "—"}   |   Sort (Total Entries): ${sortLabel}   |   Generated: ${generated}`, 30, 58);
+  doc.text(`Trainees: ${list.length}`, 30, 70);
+
+  const body = list.map((t, i) => [
+    String(i+1), t.name, t.designation, t.hq, t.cmsId, t.cli, String(t.count)
+  ]);
+
+  doc.autoTable({
+    head: [["#","Trainee Name","Designation","HQ","HRMS / CMS ID","Nominated CLI","Total Entries"]],
+    body: body,
+    startY: 82,
+    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 3, overflow: "linebreak" },
+    headStyles: { fillColor: [22,35,46], textColor: [237,231,216], fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [250,248,241] },
+    columnStyles: {
+      0: { cellWidth: 22, halign: "center" },
+      6: { cellWidth: 55, halign: "center" }
+    },
+    margin: { left: 30, right: 30 },
+  });
+
+  doc.save(`Trainee_Wise_Trip_Record_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+document.getElementById('summaryPdfBtn').addEventListener('click', generateSummaryPDF);
+
+document.getElementById('summaryBtn').addEventListener('click', showSummaryView);
+document.getElementById('backToLogBtn').addEventListener('click', showMainView);
 
 function applyFilters(){
   const crew = document.getElementById('fCrew').value;
